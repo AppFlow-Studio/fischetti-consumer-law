@@ -70,10 +70,22 @@ function extractDigits(phone: string): string {
 }
 
 /**
+ * Returns the 10-digit US number: digits only, with a leading country code 1
+ * removed when the input has 11 digits (e.g. "+1 727 555 0123").
+ */
+function normalizeUsDigits(phone: string): string {
+    const digits = extractDigits(phone);
+    if (digits.length === 11 && digits[0] === '1') {
+        return digits.slice(1);
+    }
+    return digits;
+}
+
+/**
  * Checks if phone number is likely from a bot
  */
 function isBotPhone(phone: string): boolean {
-    const digits = extractDigits(phone);
+    const digits = normalizeUsDigits(phone);
 
     // Check against known bot numbers
     if (BOT_PHONE_NUMBERS.includes(digits)) {
@@ -104,20 +116,16 @@ function isBotPhone(phone: string): boolean {
  * Validates American phone number format
  */
 function isValidAmericanPhone(phone: string): boolean {
-    const digits = extractDigits(phone);
+    const digits = normalizeUsDigits(phone);
 
-    // Must be exactly 10 digits for US numbers
+    // Must be exactly 10 digits for US numbers (a leading country code 1 is removed first)
     if (digits.length !== 10) {
         return false;
     }
 
-    // First digit cannot be 0 or 1
+    // Area code cannot start with 0 or 1 (NANP: first digit 2-9).
+    // The middle digit of the area code may be anything (305, 407, 813, 904 are valid).
     if (digits[0] === '0' || digits[0] === '1') {
-        return false;
-    }
-
-    // Second digit cannot be 0 or 1
-    if (digits[1] === '0' || digits[1] === '1') {
         return false;
     }
 
@@ -128,7 +136,7 @@ function isValidAmericanPhone(phone: string): boolean {
  * Formats phone number to standard American format: (123) 456-7890
  */
 function formatPhoneNumber(phone: string): string {
-    const digits = extractDigits(phone);
+    const digits = normalizeUsDigits(phone);
 
     if (digits.length === 0) return '';
     if (digits.length <= 3) return `(${digits}`;
@@ -183,7 +191,12 @@ export function formatPhone(phone: string): PhoneFormatterResult {
  * Real-time phone input formatter for input fields
  */
 export function formatPhoneInput(value: string): string {
-    const digits = extractDigits(value);
+    let digits = extractDigits(value);
+
+    // A US area code never starts with 1, so a leading 1 is the country code (+1): drop it
+    if (digits[0] === '1') {
+        digits = digits.slice(1);
+    }
 
     // Limit to 10 digits
     const limitedDigits = digits.slice(0, 10);
@@ -205,9 +218,9 @@ export function validatePhoneNumber(phone: string): boolean {
  * Output: "+15612647211" or empty string if invalid
  */
 export function formatPhoneToE164(phone: string): string {
-    const digits = extractDigits(phone);
+    const digits = normalizeUsDigits(phone);
     
-    // Must be 10 digits for US numbers
+    // Must be 10 digits for US numbers (a leading country code 1 is removed first)
     if (digits.length !== 10) return '';
     
     // Validate using existing isValidAmericanPhone
